@@ -1,0 +1,4005 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Dashboard | FuelLink | Real-Time Deliveries & Earnings</title>
+    <meta name="description"
+        content="FuelLink driver dashboard. Track deliveries, view earnings, accept orders, and manage your driver account.">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script> -->
+    <style>
+        :root {
+            --sky-blue: #38bdf8;
+            --gray: #9ca3af;
+            --cyan: #06b6d4;
+            --dark-blue: #0c4a6e;
+            --white: #ffffff;
+            --dark: #1e293b;
+            --light-gray: #f1f5f9;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --purple: #8b5cf6;
+            --background: #f8fafc;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--dark);
+            background: var(--background);
+            overflow-x: hidden;
+        }
+
+        /* Dashboard Layout */
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: linear-gradient(135deg, var(--dark-blue), var(--cyan));
+            color: white;
+            padding: 1.5rem 0;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            padding: 0 1.5rem 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .driver-profile {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .driver-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--sky-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .driver-info h3 {
+            font-size: 1.1rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .driver-info p {
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+
+        .driver-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0.75rem;
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid var(--success);
+            border-radius: 50px;
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .sidebar-nav {
+            padding: 1.5rem 0;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.875rem 1.5rem;
+            color: rgba(255, 255, 255, 0.8);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border-left-color: var(--sky-blue);
+        }
+
+        .nav-item.active {
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            border-left-color: var(--sky-blue);
+        }
+
+        .nav-item i {
+            width: 20px;
+            text-align: center;
+        }
+
+        .nav-badge {
+            margin-left: auto;
+            background: var(--sky-blue);
+            color: white;
+            padding: 0.125rem 0.5rem;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .sidebar-footer {
+            padding: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: auto;
+        }
+
+        .support-btn {
+            width: 100%;
+            padding: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .support-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Main Content */
+        .main-content {
+            padding: 1rem;
+            overflow-y: auto;
+            max-height: 100vh;
+        }
+
+        /* Top Header */
+        .top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            background: var(--white);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            margin-bottom: 1.5rem;
+        }
+
+        .header-left h1 {
+            font-size: 1.5rem;
+            color: var(--dark);
+        }
+
+        .header-left p {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        /* Notifications */
+        .notification-bell {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .notification-count {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: var(--error);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .notification-dropdown {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            background: var(--white);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            width: 320px;
+            padding: 1rem;
+            z-index: 1000;
+            display: none;
+        }
+
+        .notification-dropdown.active {
+            display: block;
+            animation: fadeInDown 0.3s ease;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .notification-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--light-gray);
+        }
+
+        .notification-item {
+            padding: 0.75rem;
+            border-radius: 8px;
+            background: var(--light-gray);
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .notification-item:hover {
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        .notification-item.unread {
+            background: rgba(56, 189, 248, 0.1);
+            border-left: 3px solid var(--sky-blue);
+        }
+
+        /* Online Status Toggle */
+        .online-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .toggle-label {
+            font-weight: 500;
+            color: var(--dark);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--gray);
+            border-radius: 34px;
+            transition: .4s;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 4px;
+            bottom: 4px;
+            background: white;
+            border-radius: 50%;
+            transition: .4s;
+        }
+
+        input:checked+.toggle-slider {
+            background: var(--success);
+        }
+
+        input:checked+.toggle-slider:before {
+            transform: translateX(24px);
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--white);
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: white;
+        }
+
+        .stat-icon.orders {
+            background: linear-gradient(135deg, var(--sky-blue), var(--cyan));
+        }
+
+        .stat-icon.earnings {
+            background: linear-gradient(135deg, var(--success), #059669);
+        }
+
+        .stat-icon.deliveries {
+            background: linear-gradient(135deg, var(--purple), #7c3aed);
+        }
+
+        .stat-icon.rating {
+            background: linear-gradient(135deg, var(--warning), #d97706);
+        }
+
+        .stat-info h3 {
+            font-size: 0.9rem;
+            color: var(--gray);
+            margin-bottom: 0.25rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--dark);
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-trend {
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .stat-trend.positive {
+            color: var(--success);
+        }
+
+        .stat-trend.negative {
+            color: var(--error);
+        }
+
+        /* Add to your CSS file
+        .realtime-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #28a745;
+            border-radius: 50%;
+            margin-right: 5px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .live-badge {
+            background: linear-gradient(45deg, #ff3366, #ff6b6b);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .status-en_route {
+            background-color: #007bff;
+            color: white;
+        }
+
+        .status-arrived {
+            background-color: #ffc107;
+            color: #212529;
+        }
+
+        .status-accepted {
+            background-color: #17a2b8;
+            color: white;
+        }
+
+        .status-delivered {
+            background-color: #28a745;
+            color: white;
+        }
+
+        /* Chat styles 
+        .chat-messages {
+            height: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background-color: #f9f9f9;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 18px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .message.received {
+            background-color: #e9ecef;
+            margin-right: auto;
+        }
+
+        .message.sent {
+            background-color: #007bff;
+            color: white;
+            margin-left: auto;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+        }
+
+        .chat-input button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+        } */
+
+        /* Dashboard Sections */
+        .dashboard-section {
+            background: var(--white);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+        }
+
+        .section-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--light-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-header h2 {
+            font-size: 1.25rem;
+            color: var(--dark);
+        }
+
+        .section-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn.selected {
+            border: 2px solid currentColor !important;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--sky-blue), var(--cyan));
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(56, 189, 248, 0.3);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: 2px solid var(--sky-blue);
+            color: var(--sky-blue);
+        }
+
+        .btn-secondary:hover {
+            background: var(--sky-blue);
+            color: white;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--error);
+            color: white;
+        }
+
+        .btn-sm {
+            padding: 0.375rem 0.75rem;
+            font-size: 0.875rem;
+        }
+
+        /* Map Container */
+        .map-container {
+            height: 400px;
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        #deliveryMap {
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Add to your existing CSS */
+
+        /* Map marker styles */
+        .driver-marker {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(56, 189, 248, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+            }
+        }
+
+        /* Status badges */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* Payment method cards */
+        .payment-method-card {
+            background: white;
+            border: 1px solid var(--light-gray);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .payment-method-card:hover {
+            border-color: var(--sky-blue);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .payment-method-card.default {
+            border-color: var(--success);
+            background: rgba(16, 185, 129, 0.05);
+        }
+
+        /* QR scanner improvements */
+        #qrScannerVideo {
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            background: black;
+            border-radius: 8px;
+        }
+
+        .scanner-overlay {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            margin: 0 auto;
+        }
+
+        .scanner-overlay::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 2px solid var(--sky-blue);
+            border-radius: 8px;
+            pointer-events: none;
+            animation: scan 2s ease-in-out infinite;
+        }
+
+        @keyframes scan {
+
+            0%,
+            100% {
+                top: 0;
+            }
+
+            50% {
+                top: calc(100% - 4px);
+            }
+        }
+
+        /* Orders Table */
+        .orders-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .orders-table th {
+            text-align: left;
+            padding: 1rem;
+            background: var(--light-gray);
+            color: var(--dark);
+            font-weight: 600;
+            border-bottom: 2px solid var(--light-gray);
+        }
+
+        .orders-table td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--light-gray);
+        }
+
+        .orders-table tr:hover {
+            background: var(--light-gray);
+        }
+
+        .order-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .status-pending {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+            border: 1px solid var(--warning);
+        }
+
+        .status-accepted {
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--sky-blue);
+            border: 1px solid var(--sky-blue);
+        }
+
+        .status-en-route {
+            background: rgba(139, 92, 246, 0.1);
+            color: var(--purple);
+            border: 1px solid var(--purple);
+        }
+
+        .status-delivered {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid var(--success);
+        }
+
+        .status-cancelled {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--error);
+            border: 1px solid var(--error);
+        }
+
+        /* Delivery Cards */
+        .delivery-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+            padding: 1.5rem;
+        }
+
+        .delivery-card {
+            background: var(--white);
+            border-radius: 12px;
+            border: 1px solid var(--light-gray);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .delivery-card:hover {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .delivery-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--light-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .delivery-id {
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .delivery-body {
+            padding: 1.5rem;
+        }
+
+        .delivery-info {
+            display: grid;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info-label {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        .info-value {
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .customer-info {
+            background: var(--light-gray);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+
+        .customer-info h4 {
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .delivery-actions {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        /* Earnings Section */
+        .earnings-overview {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            padding: 1.5rem;
+        }
+
+        .earnings-card {
+            background: linear-gradient(135deg, var(--dark-blue), var(--cyan));
+            color: white;
+            padding: 2rem;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .earnings-card h3 {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .earnings-amount {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+
+        .earnings-chart-container {
+            padding: 1.5rem;
+        }
+
+        .chart-placeholder {
+            height: 300px;
+            background: var(--light-gray);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--gray);
+        }
+
+        /* Payment Methods */
+        .payment-methods {
+            padding: 1.5rem;
+        }
+
+        .method-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .method-card {
+            background: var(--light-gray);
+            padding: 1.5rem;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .method-card:hover {
+            border-color: var(--sky-blue);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        .method-card.selected {
+            border-color: var(--success);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .method-icon {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            color: var(--dark);
+        }
+
+        /* QR Scanner */
+        .qr-scanner {
+            padding: 1.5rem;
+            text-align: center;
+        }
+
+        .qr-placeholder {
+            width: 300px;
+            height: 300px;
+            background: var(--light-gray);
+            border-radius: 8px;
+            margin: 0 auto 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .qr-placeholder i {
+            font-size: 3rem;
+            color: var(--sky-blue);
+        }
+
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--light-gray);
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--sky-blue);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1);
+        }
+
+        /* Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .modal-content {
+            background: var(--white);
+            border-radius: 16px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--light-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .modal-footer {
+            padding: 1.5rem;
+            border-top: 1px solid var(--light-gray);
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--gray);
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .dashboard-container {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                position: fixed;
+                left: -280px;
+                transition: left 0.3s ease;
+                z-index: 1000;
+            }
+
+            .sidebar.active {
+                left: 0;
+            }
+
+            .mobile-menu-toggle {
+                display: block;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .delivery-cards {
+                grid-template-columns: 1fr;
+            }
+
+            .earnings-overview {
+                grid-template-columns: 1fr;
+            }
+
+            .orders-table {
+                display: block;
+                overflow-x: auto;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header-right {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+
+            .section-actions {
+                flex-wrap: wrap;
+            }
+        }
+
+        /* Mobile Menu Toggle */
+        .mobile-menu-toggle {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            color: var(--dark);
+            cursor: pointer;
+        }
+
+        /* Loading States */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--light-gray);
+            border-top-color: var(--sky-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--white);
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            z-index: 3000;
+            animation: slideInRight 0.3s ease;
+            max-width: 350px;
+        }
+
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .toast.success {
+            border-left: 4px solid var(--success);
+        }
+
+        .toast.error {
+            border-left: 4px solid var(--error);
+        }
+
+        .toast.warning {
+            border-left: 4px solid var(--warning);
+        }
+
+        .toast-icon {
+            font-size: 1.5rem;
+        }
+
+        .toast.success .toast-icon {
+            color: var(--success);
+        }
+
+        .toast.error .toast-icon {
+            color: var(--error);
+        }
+
+        .toast.warning .toast-icon {
+            color: var(--warning);
+        }
+
+        .toast-content {
+            flex: 1;
+        }
+
+        .toast-close {
+            background: none;
+            border: none;
+            color: var(--gray);
+            cursor: pointer;
+        }
+
+        /* Approval Status */
+        .approval-pending {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+            border: 1px solid var(--warning);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .approval-rejected {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--error);
+            border: 1px solid var(--error);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        /* Profile Photo Upload */
+        .profile-photo-upload {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .profile-photo {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid var(--sky-blue);
+        }
+
+        .photo-upload-btn {
+            background: var(--light-gray);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .photo-upload-btn:hover {
+            background: var(--gray);
+        }
+
+        /* QR Scanner Video */
+        #qrScannerVideo {
+            width: 100%;
+            max-width: 400px;
+            height: auto;
+            border-radius: 8px;
+            margin: 0 auto 1rem;
+            display: block;
+        }
+
+        /* Delivery Progress */
+        .delivery-progress {
+            height: 10px;
+            background: var(--light-gray);
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+
+        .delivery-progress-bar {
+            height: 100%;
+            background: linear-gradient(135deg, var(--sky-blue), var(--cyan));
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Dashboard Container -->
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="driver-profile">
+                    <div class="driver-avatar" id="driverInitials">
+                        {% if driver %}
+                        {{ (driver.first_name[0] + driver.last_name[0])|upper }}
+                        {% else %}
+                        TM
+                        {% endif %}
+                    </div>
+                    <div class="driver-info">
+                        <h3 id="driverName">
+                            {% if driver %}
+                            {{ driver.first_name }} {{ driver.last_name }}
+                            {% else %}
+                            Driver Name
+                            {% endif %}
+                        </h3>
+                        <p>Driver ID: <span id="driverId">
+                                {% if driver %}
+                                DRV-{{ "%04d"|format(driver.id) }}
+                                {% else %}
+                                N/A
+                                {% endif %}
+                            </span></p>
+                        <div class="driver-status">
+                            <span class="status-dot" id="statusDot"></span>
+                            <span id="statusText">Offline</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active" data-section="dashboard">
+                    <i class="fas fa-home"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#active-orders" class="nav-item" data-section="active-orders">
+                    <i class="fas fa-clipboard-list"></i>
+                    <span>Active Orders</span>
+                    <span class="nav-badge" id="ordersBadge">0</span>
+                </a>
+                <a href="#active-deliveries" class="nav-item" data-section="active-deliveries">
+                    <i class="fas fa-truck"></i>
+                    <span>Active Deliveries</span>
+                    <span class="nav-badge" id="deliveriesBadge">0</span>
+                </a>
+                <a href="#earnings" class="nav-item" data-section="earnings">
+                    <i class="fas fa-money-bill-wave"></i>
+                    <span>Earnings</span>
+                </a>
+                <a href="#delivery-history" class="nav-item" data-section="delivery-history">
+                    <i class="fas fa-history"></i>
+                    <span>Delivery History</span>
+                </a>
+                <a href="#qr-scanner" class="nav-item" data-section="qr-scanner">
+                    <i class="fas fa-qrcode"></i>
+                    <span>QR Scanner</span>
+                </a>
+                <a href="#account-settings" class="nav-item" data-section="account-settings">
+                    <i class="fas fa-user-cog"></i>
+                    <span>Account Settings</span>
+                </a>
+                <a href="#payment-methods" class="nav-item" data-section="payment-methods">
+                    <i class="fas fa-credit-card"></i>
+                    <span>Payment Methods</span>
+                </a>
+                <a href="#support" class="nav-item" data-section="support">
+                    <i class="fas fa-headset"></i>
+                    <span>Support</span>
+                </a>
+                <a href="{{ url_for('driver_logout') }}" class="nav-item" id="logoutBtn">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="support-btn" id="quickSupport">
+                    <i class="fas fa-comment-medical"></i>
+                    <span>Quick Support</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-left">
+                    <button class="mobile-menu-toggle" id="menuToggle">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <h1>Driver Dashboard</h1>
+                    <p>Welcome back! Here's what's happening today.</p>
+                </div>
+
+                <div class="header-right">
+                    <div class="online-toggle">
+                        <label for="onlineToggle" class="toggle-label" id="toggleLabel">Go Online</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="onlineToggle" {% if driver and driver.is_online %}checked{% endif
+                                %}>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="notification-bell" id="notificationBell">
+                        <i class="fas fa-bell" style="font-size: 1.2rem; color: var(--dark);"></i>
+                        <span class="notification-count" id="notificationCount">0</span>
+                        <div class="notification-dropdown" id="notificationDropdown">
+                            <div class="notification-header">
+                                <h3>Notifications</h3>
+                                <button class="btn btn-sm btn-secondary" id="markAllReadBtn">Mark all read</button>
+                            </div>
+                            <div class="notification-list" id="notificationList">
+                                <!-- Notifications will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary" id="scanQRBtn">
+                        <i class="fas fa-qrcode"></i>
+                        Scan QR
+                    </button>
+                </div>
+            </header>
+
+            <!-- Approval Status Message -->
+            <div id="approvalStatusMessage" style="display: none;">
+                {% if driver and not driver.is_approved %}
+                {% if driver.approval_status == 'pending' %}
+                <div class="approval-pending">
+                    <i class="fas fa-clock"></i> Your account is pending approval. You will be able to accept orders
+                    once approved.
+                </div>
+                {% elif driver.approval_status == 'rejected' %}
+                <div class="approval-rejected">
+                    <i class="fas fa-times-circle"></i> Your account has been rejected. Reason: {{
+                    driver.rejection_reason or 'Not specified' }}
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon orders">
+                        <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Active Orders</h3>
+                        <div class="stat-value" id="activeOrdersCount">0</div>
+                        <div class="stat-trend" id="ordersTrend">
+                            <i class="fas fa-minus"></i>
+                            <span>Available for pickup</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon earnings">
+                        <i class="fas fa-money-bill-wave"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Today's Earnings</h3>
+                        <div class="stat-value">R<span id="todayEarnings">0.00</span></div>
+                        <div class="stat-trend" id="earningsTrend">
+                            <i class="fas fa-minus"></i>
+                            <span>Week earnings: R<span id="weeklyEarnings">0.00</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon deliveries">
+                        <i class="fas fa-truck"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Completed Deliveries</h3>
+                        <div class="stat-value" id="completedDeliveries">0</div>
+                        <div class="stat-trend" id="deliveriesTrend">
+                            <i class="fas fa-minus"></i>
+                            <span>All time</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon rating">
+                        <i class="fas fa-star"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3>Driver Rating</h3>
+                        <div class="stat-value" id="driverRating">5.0</div>
+                        <div class="stat-trend" id="ratingTrend">
+                            <i class="fas fa-star"></i>
+                            <span>Customer satisfaction</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Sections -->
+            <div class="dashboard-sections">
+                <!-- Dashboard Section (Default) -->
+                <section class="dashboard-section" id="dashboard-section">
+                    <div class="section-header">
+                        <h2><i class="fas fa-map-marker-alt"></i> Live Delivery Map</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-secondary btn-sm" id="refreshMap">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                            <button class="btn btn-primary btn-sm" id="centerMap">
+                                <i class="fas fa-crosshairs"></i> Center on Me
+                            </button>
+                        </div>
+                    </div>
+                    <div class="map-container">
+                        <div id="deliveryMap"></div>
+                    </div>
+                    <div class="section-header">
+                        <h2><i class="fas fa-bolt"></i> Quick Actions</h2>
+                    </div>
+                    <div class="delivery-cards">
+                        <div class="delivery-card" onclick="showSection('active-orders')">
+                            <div class="delivery-body" style="text-align: center;">
+                                <i class="fas fa-clipboard-list"
+                                    style="font-size: 2rem; color: var(--sky-blue); margin-bottom: 1rem;"></i>
+                                <h3>View Available Orders</h3>
+                                <p>Check and accept new delivery requests</p>
+                            </div>
+                        </div>
+                        <div class="delivery-card" onclick="showSection('qr-scanner')">
+                            <div class="delivery-body" style="text-align: center;">
+                                <i class="fas fa-qrcode"
+                                    style="font-size: 2rem; color: var(--success); margin-bottom: 1rem;"></i>
+                                <h3>Scan QR Code</h3>
+                                <p>Scan delivery confirmation QR codes</p>
+                            </div>
+                        </div>
+                        <div class="delivery-card" onclick="showSection('earnings')">
+                            <div class="delivery-body" style="text-align: center;">
+                                <i class="fas fa-money-bill-wave"
+                                    style="font-size: 2rem; color: var(--warning); margin-bottom: 1rem;"></i>
+                                <h3>Check Earnings</h3>
+                                <p>View your earnings and request payout</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Active Orders Section -->
+                <section class="dashboard-section" id="active-orders-section">
+                    <div class="section-header">
+                        <h2><i class="fas fa-clipboard-list"></i> Available Orders</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-secondary btn-sm" id="refreshOrders">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                            <button class="btn btn-primary btn-sm" id="autoAcceptToggle">
+                                <i class="fas fa-robot"></i> Auto-accept: OFF
+                            </button>
+                        </div>
+                    </div>
+                    <div class="delivery-cards" id="ordersContainer">
+                        {% if available_orders and available_orders|length > 0 %}
+                            {% for ord in available_orders %}
+                                <div class="order-card" style="border:1px solid #e1e1e1;padding:12px;margin:8px;border-radius:8px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                                        <div style="flex:1">
+                                            <strong>#{{ ord.order_number }}</strong>
+                                            <div style="margin-top:4px">{{ ord.customer_name }} &middot; {{ ord.fuel_type }} &middot; {{ ord.quantity }}L</div>
+                                            <div style="font-size:0.9rem;color:#666;margin-top:4px">{{ ord.delivery_address }}</div>
+                                            <div style="font-size:0.85rem;color:#999;margin-top:2px">{{ ord.created_at }}</div>
+                                        </div>
+                                        <div style="text-align:right;margin-left:12px">
+                                            <div style="font-weight:600;font-size:1.1rem">R{{ ord.total_amount }}</div>
+                                            <div style="margin-top:8px">
+                                                <button class="btn btn-primary btn-sm" onclick="acceptOrder('{{ ord.id }}')">Accept</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <p style="text-align:center;padding:20px;color:#999">No available orders at the moment. Check back soon!</p>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <!-- Active Deliveries Section -->
+                <section class="dashboard-section" id="active-deliveries-section" style="display: none;">
+                    <div class="section-header">
+                        <h2><i class="fas fa-truck"></i> Active Deliveries</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-secondary btn-sm" id="refreshDeliveries">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="delivery-cards" id="deliveriesContainer">
+                        <!-- Active deliveries will be loaded here -->
+                    </div>
+                </section>
+
+                <!-- Earnings Section -->
+                <section class="dashboard-section" id="earnings-section" style="display: none;">
+                    <div class="section-header">
+                        <h2><i class="fas fa-money-bill-wave"></i> Earnings & Payments</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-primary btn-sm" id="requestPayout">
+                                <i class="fas fa-download"></i> Request Payout
+                            </button>
+                            <button class="btn btn-secondary btn-sm" id="refreshEarnings">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="earnings-overview">
+                        <div class="earnings-card">
+                            <h3>This Week's Earnings</h3>
+                            <div class="earnings-amount">R<span id="weekEarnings">0.00</span></div>
+                            <p>Commission from completed deliveries</p>
+                        </div>
+                        <div class="earnings-card" style="background: linear-gradient(135deg, var(--purple), #7c3aed);">
+                            <h3>Account Balance</h3>
+                            <div class="earnings-amount">R<span id="accountBalance">0.00</span></div>
+                            <p>Available for withdrawal</p>
+                        </div>
+                    </div>
+                    <div class="section-header">
+                        <h3><i class="fas fa-chart-line"></i> Earnings Trend (Last 7 Days)</h3>
+                    </div>
+                    <div class="earnings-chart-container">
+                        <canvas id="earningsChart"></canvas>
+                    </div>
+                    <div class="section-header">
+                        <h3><i class="fas fa-file-invoice-dollar"></i> Recent Transactions</h3>
+                    </div>
+                    <div style="padding: 1.5rem;">
+                        <table class="orders-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Description</th>
+                                    <th>Order #</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionsTable">
+                                <!-- Transactions will be loaded here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Delivery History Section -->
+                <section class="dashboard-section" id="delivery-history-section" style="display: none;">
+                    <div class="section-header">
+                        <h2><i class="fas fa-history"></i> Delivery History</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-secondary btn-sm" id="filterHistory">
+                                <i class="fas fa-filter"></i> Filter
+                            </button>
+                            <button class="btn btn-primary btn-sm" id="exportHistory">
+                                <i class="fas fa-download"></i> Export
+                            </button>
+                            <button class="btn btn-secondary btn-sm" id="refreshHistory">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div style="padding: 1.5rem;">
+                        <div class="form-group" style="margin-bottom: 1.5rem;">
+                            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+                                <input type="date" id="historyStartDate" class="form-input" placeholder="Start Date">
+                                <input type="date" id="historyEndDate" class="form-input" placeholder="End Date">
+                                <select id="historyStatusFilter" class="form-input">
+                                    <option value="">All Status</option>
+                                    <option value="delivered">Delivered</option>
+                                    <option value="cancelled">Cancelled</option>
+                                </select>
+                            </div>
+                        </div>
+                        <table class="orders-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Order ID</th>
+                                    <th>Fuel Type</th>
+                                    <th>Quantity</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTable">
+                                <!-- History will be loaded here -->
+                            </tbody>
+                        </table>
+                        <div id="historyPagination" style="margin-top: 1rem; text-align: center; display: none;">
+                            <button class="btn btn-sm btn-secondary" id="prevHistoryPage">Previous</button>
+                            <span id="historyPageInfo" style="margin: 0 1rem;">Page 1 of 1</span>
+                            <button class="btn btn-sm btn-secondary" id="nextHistoryPage">Next</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- QR Scanner Section -->
+                <section class="dashboard-section" id="qr-scanner-section" style="display: none;">
+                    <div class="section-header">
+                        <h2><i class="fas fa-qrcode"></i> QR Code Scanner</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-primary btn-sm" id="startScanner">
+                                <i class="fas fa-play"></i> Start Scanner
+                            </button>
+                            <button class="btn btn-danger btn-sm" id="stopScanner" style="display: none;">
+                                <i class="fas fa-stop"></i> Stop Scanner
+                            </button>
+                        </div>
+                    </div>
+                    <div class="qr-scanner">
+                        <div id="qrScannerContainer">
+                            <video id="qrScannerVideo" style="display: none;"></video>
+                            <div class="qr-placeholder" id="qrPlaceholder">
+                                <i class="fas fa-qrcode"></i>
+                                <p>Click "Start Scanner" to begin scanning QR codes</p>
+                                <p style="font-size: 0.9rem; color: var(--gray);">
+                                    Use QR codes to confirm deliveries and access wholesale fuel discounts
+                                </p>
+                            </div>
+                        </div>
+                        <div id="qrResult" style="display: none; text-align: center; margin-top: 1rem;">
+                            <h3>QR Scan Result</h3>
+                            <p id="qrResultMessage"></p>
+                        </div>
+                        <div class="section-actions" style="justify-content: center; margin-top: 1.5rem;">
+                            <button class="btn btn-success" id="simulateQRScan">
+                                <i class="fas fa-camera"></i> Simulate QR Scan
+                            </button>
+                            <button class="btn btn-secondary" id="testQRCode">
+                                <i class="fas fa-barcode"></i> Test QR Code
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Account Settings Section -->
+                <section class="dashboard-section" id="account-settings-section" style="display: none;">
+                    <div class="section-header">
+                        <h2><i class="fas fa-user-cog"></i> Account Settings</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-primary btn-sm" id="saveSettings">
+                                <i class="fas fa-save"></i> Save Changes
+                            </button>
+                            <button class="btn btn-secondary btn-sm" id="cancelSettings">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
+                        </div>
+                    </div>
+                    <div style="padding: 1.5rem;">
+                        <div class="form-group" style="margin-bottom: 1.5rem;">
+                            <label class="form-label">Profile Photo</label>
+                            <div class="profile-photo-upload">
+                                <img src="{% if driver and driver.profile_photo %}{{ driver.profile_photo }}{% else %}https://ui-avatars.com/api/?name={{ driver.first_name if driver else '' }}+{{ driver.last_name if driver else '' }}&background=38bdf8&color=ffffff{% endif %}"
+                                    alt="Profile Photo" class="profile-photo" id="profilePhoto">
+                                <div>
+                                    <label for="profilePhotoUpload" class="photo-upload-btn">
+                                        <i class="fas fa-camera"></i> Upload Photo
+                                    </label>
+                                    <input type="file" id="profilePhotoUpload" accept="image/*" style="display: none;">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1.5rem;">
+                            <label class="form-label">Personal Information</label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                                <div>
+                                    <input type="text" placeholder="First Name" class="form-input"
+                                        id="settingsFirstName" value="{{ driver.first_name if driver else '' }}">
+                                </div>
+                                <div>
+                                    <input type="text" placeholder="Last Name" class="form-input" id="settingsLastName"
+                                        value="{{ driver.last_name if driver else '' }}">
+                                </div>
+                            </div>
+                            <input type="email" placeholder="Email" class="form-input" id="settingsEmail"
+                                value="{{ driver.email if driver else '' }}" style="margin-bottom: 1rem;">
+                            <input type="tel" placeholder="Phone Number" class="form-input" id="settingsPhone"
+                                value="{{ driver.phone if driver else '' }}">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1.5rem;">
+                            <label class="form-label">Vehicle Information</label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                                <div>
+                                    <input type="text" placeholder="Make" class="form-input" id="settingsVehicleMake"
+                                        value="{{ driver.vehicle_make if driver else '' }}">
+                                </div>
+                                <div>
+                                    <input type="text" placeholder="Model" class="form-input" id="settingsVehicleModel"
+                                        value="{{ driver.vehicle_model if driver else '' }}">
+                                </div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                                <div>
+                                    <input type="text" placeholder="License Plate" class="form-input"
+                                        id="settingsLicensePlate" value="{{ driver.license_plate if driver else '' }}">
+                                </div>
+                                <div>
+                                    <input type="text" placeholder="Color" class="form-input" id="settingsVehicleColor"
+                                        value="{{ driver.vehicle_color if driver else '' }}">
+                                </div>
+                            </div>
+                            <select class="form-input" id="settingsVehicleType">
+                                <option value="">Select Vehicle Type</option>
+                                <option value="sedan" {% if driver and driver.vehicle_type=='sedan' %}selected{% endif
+                                    %}>Sedan</option>
+                                <option value="hatchback" {% if driver and driver.vehicle_type=='hatchback' %}selected{%
+                                    endif %}>Hatchback</option>
+                                <option value="suv" {% if driver and driver.vehicle_type=='suv' %}selected{% endif %}>
+                                    SUV</option>
+                                <option value="bakkie" {% if driver and driver.vehicle_type=='bakkie' %}selected{% endif
+                                    %}>Bakkie/Double Cab</option>
+                                <option value="van" {% if driver and driver.vehicle_type=='van' %}selected{% endif %}>
+                                    Van</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1.5rem;">
+                            <label class="form-label">Address Information</label>
+                            <input type="text" placeholder="Address" class="form-input" id="settingsAddress"
+                                value="{{ driver.address if driver else '' }}" style="margin-bottom: 1rem;">
+                            <input type="text" placeholder="City" class="form-input" id="settingsCity"
+                                value="{{ driver.city if driver else '' }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Change Password</label>
+                            <input type="password" placeholder="Current Password" class="form-input"
+                                id="currentPassword" style="margin-bottom: 1rem;">
+                            <input type="password" placeholder="New Password" class="form-input" id="newPassword"
+                                style="margin-bottom: 1rem;">
+                            <input type="password" placeholder="Confirm New Password" class="form-input"
+                                id="confirmNewPassword">
+                            <small style="color: var(--gray); display: block; margin-top: 0.5rem;">
+                                Leave blank to keep current password
+                            </small>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Payment Methods Section -->
+                <section class="dashboard-section" id="payment-methods-section" style="display: none;">
+                    <div class="section-header">
+                        <h2><i class="fas fa-credit-card"></i> Payment Methods</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-primary btn-sm" id="addPaymentMethod">
+                                <i class="fas fa-plus"></i> Add Method
+                            </button>
+                            <button class="btn btn-secondary btn-sm" id="refreshPaymentMethods">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="payment-methods">
+                        <div class="method-grid" id="paymentMethodsGrid">
+                            <!-- Payment methods will be loaded here -->
+                        </div>
+                    </div>
+                    <div class="section-header">
+                        <h3><i class="fas fa-calendar-alt"></i> Payment Schedule</h3>
+                    </div>
+                    <div style="padding: 1.5rem;">
+                        <div style="background: var(--light-gray); padding: 1.5rem; border-radius: 8px;">
+                            <h4 style="margin-bottom: 1rem;">Bi-Weekly Payments</h4>
+                            <p>Payments are processed every 2 weeks on Monday.</p>
+                            <p>Next payment date: <strong id="nextPaymentDate">Monday, 15 December 2025</strong></p>
+                            <p>Estimated amount: <strong id="estimatedPaymentAmount">R0.00</strong></p>
+                            <div style="margin-top: 1rem;">
+                                <button class="btn btn-sm btn-primary" id="viewPaymentSchedule">
+                                    <i class="fas fa-calendar"></i> View Payment Schedule
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Support Section -->
+                <section class="dashboard-section" id="support-section" style="display: none;">
+                    <div class="section-header">
+                        <h2><i class="fas fa-headset"></i> Support & Help Center</h2>
+                        <div class="section-actions">
+                            <button class="btn btn-primary btn-sm" id="liveChat">
+                                <i class="fas fa-comments"></i> Live Chat
+                            </button>
+                            <button class="btn btn-secondary btn-sm" id="createSupportTicket">
+                                <i class="fas fa-ticket-alt"></i> Create Ticket
+                            </button>
+                        </div>
+                    </div>
+                    <div style="padding: 1.5rem;">
+                        <div
+                            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+                            <div style="background: var(--light-gray); padding: 1.5rem; border-radius: 8px;">
+                                <h4 style="margin-bottom: 1rem;"><i class="fas fa-phone-alt"></i> Emergency Support</h4>
+                                <p><strong>24/7 Hotline:</strong> 0800 123 456</p>
+                                <p><strong>WhatsApp:</strong> 071 234 5678</p>
+                                <button class="btn btn-sm btn-primary" style="margin-top: 0.5rem;"
+                                    onclick="callEmergency()">
+                                    <i class="fas fa-phone"></i> Call Now
+                                </button>
+                            </div>
+                            <div style="background: var(--light-gray); padding: 1.5rem; border-radius: 8px;">
+                                <h4 style="margin-bottom: 1rem;"><i class="fas fa-envelope"></i> Email Support</h4>
+                                <p><strong>General:</strong> support@fuellink.co.za</p>
+                                <p><strong>Driver Support:</strong> drivers@fuellink.co.za</p>
+                                <button class="btn btn-sm btn-primary" style="margin-top: 0.5rem;"
+                                    onclick="emailSupport()">
+                                    <i class="fas fa-envelope"></i> Email Now
+                                </button>
+                            </div>
+                        </div>
+                        <div
+                            style="background: var(--light-gray); padding: 1.5rem; border-radius: 8px; margin-bottom: 2rem;">
+                            <h4 style="margin-bottom: 1rem;">Create Support Ticket</h4>
+                            <div class="form-group">
+                                <select class="form-input" id="ticketCategory" style="margin-bottom: 1rem;">
+                                    <option value="">Select Category</option>
+                                    <option value="delivery">Delivery Issues</option>
+                                    <option value="payment">Payment Issues</option>
+                                    <option value="technical">Technical Support</option>
+                                    <option value="account">Account Issues</option>
+                                    <option value="other">Other</option>
+                                </select>
+                                <input type="text" class="form-input" id="ticketSubject" placeholder="Subject"
+                                    style="margin-bottom: 1rem;">
+                                <textarea class="form-input" id="ticketMessage" placeholder="Describe your issue..."
+                                    rows="4" style="margin-bottom: 1rem;"></textarea>
+                                <button class="btn btn-primary" id="submitTicket">
+                                    <i class="fas fa-paper-plane"></i> Submit Ticket
+                                </button>
+                            </div>
+                        </div>
+                        <div style="background: var(--light-gray); padding: 1.5rem; border-radius: 8px;">
+                            <h4 style="margin-bottom: 1rem;">Frequently Asked Questions</h4>
+                            <div style="margin-bottom: 1rem;">
+                                <details>
+                                    <summary style="font-weight: bold; cursor: pointer;">Q: How do I get paid?</summary>
+                                    <p style="margin-top: 0.5rem;">A: Payments are processed bi-weekly via your selected
+                                        payment method (EFT, PayPal, or PayFast). You can request a payout from your
+                                        earnings section.</p>
+                                </details>
+                            </div>
+                            <div style="margin-bottom: 1rem;">
+                                <details>
+                                    <summary style="font-weight: bold; cursor: pointer;">Q: What if I have an issue
+                                        during delivery?</summary>
+                                    <p style="margin-top: 0.5rem;">A: Contact emergency support immediately for
+                                        assistance. You can also use the in-app support chat for non-urgent issues.</p>
+                                </details>
+                            </div>
+                            <div>
+                                <details>
+                                    <summary style="font-weight: bold; cursor: pointer;">Q: How do I access wholesale
+                                        fuel discounts?</summary>
+                                    <p style="margin-top: 0.5rem;">A: Use the QR code in your app at partner petrol
+                                        stations for 5% discount. The QR code is available in your QR scanner section.
+                                    </p>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal" id="qrModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-qrcode"></i> QR Code Scanner</h2>
+                <button class="close-modal" id="closeQRModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="qrModalContainer">
+                    <div class="qr-placeholder" style="width: 100%; margin: 0 0 1.5rem 0;">
+                        <i class="fas fa-camera" style="font-size: 3rem;"></i>
+                        <p>Camera access required for QR scanning</p>
+                    </div>
+                </div>
+                <div style="text-align: center;">
+                    <button class="btn btn-primary" id="allowCamera">
+                        <i class="fas fa-camera"></i> Allow Camera Access
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="closeModalBtn">Cancel</button>
+                <button class="btn btn-primary" id="simulateScanBtn">Simulate Scan</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="statusModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-truck"></i> Update Delivery Status</h2>
+                <button class="close-modal" id="closeStatusModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="statusErrorMessage" style="display: none; background: rgba(239, 68, 68, 0.1); color: var(--error); border: 1px solid var(--error); padding: 0.75rem; border-radius: 8px; margin-bottom: 1rem;">
+                    <i class="fas fa-exclamation-circle"></i> <span id="statusErrorText"></span>
+                </div>
+                <div style="margin-bottom: 1.5rem;">
+                    <label class="form-label">Select Status</label>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        <button class="btn btn-sm" data-status="en_route" onclick="selectStatus('en_route')" style="border: 2px solid transparent; transition: all 0.3s ease;">
+                            <i class="fas fa-road"></i> En Route - On the way to customer
+                        </button>
+                        <button class="btn btn-sm" data-status="arrived" onclick="selectStatus('arrived')" style="border: 2px solid transparent; transition: all 0.3s ease;">
+                            <i class="fas fa-map-marker-alt"></i> Arrived - At customer location
+                        </button>
+                        <button class="btn btn-success btn-sm" data-status="delivered"
+                            onclick="selectStatus('delivered')" style="border: 2px solid transparent; transition: all 0.3s ease;">
+                            <i class="fas fa-check"></i> Delivered - Completed successfully
+                        </button>
+                        <button class="btn btn-danger btn-sm" data-status="cancelled"
+                            onclick="selectStatus('cancelled')" style="border: 2px solid transparent; transition: all 0.3s ease;">
+                            <i class="fas fa-times"></i> Cancelled - Delivery cancelled
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Notes (Optional)</label>
+                    <textarea id="statusNotes" class="form-input" placeholder="Add any notes about the delivery..."
+                        rows="4"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancelStatusUpdate">Cancel</button>
+                <button class="btn btn-primary" id="confirmStatusUpdate">Update Status</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="payoutModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-download"></i> Request Payout</h2>
+                <button class="close-modal" id="closePayoutModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="text-align: center; margin-bottom: 1.5rem;">
+                    <div style="font-size: 2rem; color: var(--success); margin-bottom: 0.5rem;">
+                        <i class="fas fa-money-bill-wave"></i>
+                    </div>
+                    <h3>Available Balance: R<span id="availableBalance">0.00</span></h3>
+                </div>
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label class="form-label">Payout Amount</label>
+                    <input type="number" class="form-input" id="payoutAmount" placeholder="Enter amount" step="0.01"
+                        min="0">
+                </div>
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label class="form-label">Payment Method</label>
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <button class="btn btn-sm" data-method="eft" onclick="selectPaymentMethod('eft')">Bank
+                            Transfer</button>
+                        <button class="btn btn-sm" data-method="paypal"
+                            onclick="selectPaymentMethod('paypal')">PayPal</button>
+                        <button class="btn btn-sm" data-method="payfast"
+                            onclick="selectPaymentMethod('payfast')">PayFast</button>
+                    </div>
+                </div>
+                <div style="background: var(--light-gray); padding: 1rem; border-radius: 8px;">
+                    <p><strong>Note:</strong> Payouts are processed within 2-3 business days. Minimum payout amount is
+                        R100.</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancelPayout">Cancel</button>
+                <button class="btn btn-success" id="confirmPayout">Request Payout</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="orderDetailsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-info-circle"></i> Order Details</h2>
+                <button class="close-modal" id="closeOrderDetailsModal">&times;</button>
+            </div>
+            <div class="modal-body" id="orderDetailsContent">
+                <!-- Order details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="closeOrderDetails">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast success" id="toast" style="display: none;">
+        <i class="fas fa-check-circle toast-icon"></i>
+        <div class="toast-content">
+            <strong id="toastTitle">Success!</strong>
+            <p id="toastMessage">Operation completed successfully.</p>
+        </div>
+        <button class="toast-close" id="closeToast">&times;</button>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- QR Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script>
+        // Global variables
+        let map;
+        let driverMarker;
+        let orderMarkers = [];
+        let currentOrderId = null;
+        let currentDeliveryId = null;
+        let selectedStatus = '';
+        let selectedPaymentMethod = '';
+        let earningsChart = null;
+        let qrScanner = null;
+        let isAutoAccept = false;
+        let currentHistoryPage = 1;
+        let totalHistoryPages = 1;
+
+        // Initialize Dashboard
+        document.addEventListener('DOMContentLoaded', function () {
+            initDashboard();
+            loadInitialData();
+            setupEventListeners();
+
+            // Check approval status
+            checkApprovalStatus();
+
+            // Start periodic updates
+            setInterval(updateDashboardData, 30000); // Update every 30 seconds
+        });
+
+        async function initDashboard() {
+            // Initialize map
+            initMap();
+
+            // Load driver data
+            await loadDriverData();
+
+            // Load notifications
+            await loadNotifications();
+
+            // Update UI based on approval status
+            updateUIForApproval();
+        }
+
+        function initMap() {
+            map = L.map('deliveryMap').setView([-26.107, 28.057], 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Add driver location marker
+            const driverIcon = L.divIcon({
+                html: '<div style="background: #38bdf8; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>',
+                iconSize: [20, 20],
+                className: 'driver-marker'
+            });
+
+            driverMarker = L.marker([-26.107, 28.057], { icon: driverIcon })
+                .addTo(map)
+                .bindPopup('<strong>Your Location</strong><br>Online and ready for deliveries');
+        }
+
+        async function loadInitialData() {
+            try {
+                await Promise.all([
+                    loadAvailableOrdersFromAPI(),
+                    loadActiveDeliveries(),
+                    loadEarningsData(),
+                    loadDeliveryHistory(),
+                    loadPaymentMethods()
+                ]);
+            } catch (error) {
+                console.error('Error loading initial data:', error);
+                showToast('Error loading dashboard data', 'error');
+            }
+        }
+
+        async function loadDriverData() {
+            try {
+                // Update driver info from session data
+                const driverInitials = '{{ (driver.first_name[0] + driver.last_name[0])|upper if driver else "TM" }}';
+                const driverName = '{{ driver.first_name if driver else "" }} {{ driver.last_name if driver else "" }}';
+                const driverId = '{{ driver.id if driver else "N/A" }}';
+
+                document.getElementById('driverInitials').textContent = driverInitials;
+                document.getElementById('driverName').textContent = driverName.trim() || 'Driver Name';
+                document.getElementById('driverId').textContent = driverId ? `DRV-${String(driverId).padStart(4, '0')}` : 'N/A';
+
+                // Update stats
+                document.getElementById('driverRating').textContent = '{{ driver.rating|default("5.0") }}';
+                document.getElementById('completedDeliveries').textContent = '{{ driver.total_deliveries|default("0") }}';
+
+                // Update online status
+                const isOnline = '{{ driver.is_online|default("false") }}' === 'true';
+                document.getElementById('onlineToggle').checked = isOnline;
+                updateOnlineStatusUI(isOnline);
+            } catch (error) {
+                console.error('Error loading driver data:', error);
+            }
+        }
+        // Driver dashboard real-time JavaScript
+        // const driverSocket = io(
+        //     query: {
+        //         user_type: 'driver',
+        //         user_id: driverId  // Make sure driverId is available
+        //     }
+        // );
+
+        // // Join available orders room
+        // driverSocket.on('connect', function () {
+        //     console.log('Driver connected to real-time server');
+        //     driverSocket.emit('join_room', { room: 'available_orders' });
+        // });
+
+        // // When an order is taken by another driver
+        // driverSocket.on('order_taken', function (data) {
+        //     console.log('Order taken:', data);
+
+        //     // Remove order from available list
+        //     const orderElement = document.querySelector(`[data-order-id="${data.order_id}"]`);
+        //     if (orderElement) {
+        //         orderElement.remove();
+        //         showFlashMessage('An order was taken by another driver', 'warning');
+        //     }
+        // });
+
+        // // When driver accepts an order
+        // function acceptOrder(orderId) {
+        //     driverSocket.emit('driver_accept_order', {
+        //         order_id: orderId,
+        //         driver_id: driverId
+        //     });
+        // }
+
+        // // Update order status
+        // function updateOrderStatus(orderId, status, notes = '') {
+        //     driverSocket.emit('update_order_status', {
+        //         order_id: orderId,
+        //         status: status,
+        //         notes: notes
+        //     });
+        // }
+
+        // // Update location (for premium tracking)
+        // function updateDriverLocation(lat, lng, orderId = null) {
+        //     if (navigator.geolocation) {
+        //         navigator.geolocation.getCurrentPosition(function (position) {
+        //             driverSocket.emit('update_location', {
+        //                 driver_id: driverId,
+        //                 lat: position.coords.latitude,
+        //                 lng: position.coords.longitude,
+        //                 order_id: orderId
+        //             });
+        //         });
+        //     }
+        // }
+
+        // // Send message to customer
+        // function sendMessageToCustomer(orderId, message) {
+        //     driverSocket.emit('send_message', {
+        //         order_id: orderId,
+        //         sender_type: 'driver',
+        //         sender_id: driverId,
+        //         message: message
+        //     });
+        // }
+
+        // // Load available orders with real-time updates
+        // async function loadAvailableOrders() {
+        //     try {
+        //         const response = await fetch('/api/driver/available-orders');
+        //         const data = await response.json();
+
+        //         if (data.success) {
+        //             renderAvailableOrders(data.orders);
+        //         }
+        //     } catch (error) {
+        //         console.error('Error loading available orders:', error);
+        //     }
+        // }
+
+        // // Auto-refresh available orders
+        // setInterval(loadAvailableOrders, 10000); // Refresh every 10 seconds
+
+        async function checkApprovalStatus() {
+            try {
+                const response = await fetch('/check-approval-status');
+                const result = await response.json();
+
+                if (result.success) {
+                    const approvalMessage = document.getElementById('approvalStatusMessage');
+
+                    if (!result.is_approved) {
+                        approvalMessage.style.display = 'block';
+
+                        if (result.approval_status === 'pending') {
+                            approvalMessage.innerHTML = `
+                                <div class="approval-pending">
+                                    <i class="fas fa-clock"></i> Your account is pending approval. 
+                                    You will be able to accept orders once approved.
+                                </div>
+                            `;
+                        } else if (result.approval_status === 'rejected') {
+                            approvalMessage.innerHTML = `
+                                <div class="approval-rejected">
+                                    <i class="fas fa-times-circle"></i> Your account has been rejected. 
+                                    Reason: ${result.rejection_reason || 'Not specified'}
+                                </div>
+                            `;
+                        }
+                    } else {
+                        approvalMessage.style.display = 'none';
+                    }
+
+                    return result.is_approved;
+                }
+            } catch (error) {
+                console.error('Error checking approval status:', error);
+            }
+            return false;
+        }
+
+        function updateUIForApproval() {
+            // This function will be called after checking approval status
+            // You can enable/disable features based on approval
+        }
+
+        async function loadAvailableOrdersFromAPI() {
+            try {
+                const response = await fetch('/api/driver/available-orders');
+                const result = await response.json();
+
+                if (result.success) {
+                    const ordersContainer = document.getElementById('ordersContainer');
+                    ordersContainer.innerHTML = '';
+
+                    if (result.orders.length === 0) {
+                        ordersContainer.innerHTML = `
+                            <div style="text-align: center; padding: 2rem; color: var(--gray);">
+                                <i class="fas fa-inbox" style="font-size: 2rem; margin-bottom: 1rem; display: block;"></i>
+                                <p>No available orders at the moment. Check back soon!</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    result.orders.forEach(order => {
+                        const orderCard = document.createElement('div');
+                        orderCard.className = 'order-card';
+                        orderCard.style.cssText = 'border:1px solid #e1e1e1;padding:12px;margin:8px;border-radius:8px;';
+                        orderCard.innerHTML = `
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <div style="flex:1">
+                                    <strong>#${order.order_number}</strong>
+                                    <div style="margin-top:4px">${order.customer_name} &middot; ${order.fuel_type} &middot; ${order.quantity}L</div>
+                                    <div style="font-size:0.9rem;color:#666;margin-top:4px">${order.delivery_address}</div>
+                                    <div style="font-size:0.85rem;color:#999;margin-top:2px">${order.created_at}</div>
+                                </div>
+                                <div style="text-align:right;margin-left:12px">
+                                    <div style="font-weight:600;font-size:1.1rem">R${order.total_amount}</div>
+                                    <div style="margin-top:8px;display:flex;gap:4px;">
+                                        <button class="btn btn-success btn-sm" onclick="acceptOrder(${order.id})" title="Accept this order">
+                                            <i class="fas fa-check"></i> Accept
+                                        </button>
+                                        <button class="btn btn-danger btn-sm" onclick="declineOrder(${order.id})" title="Decline this order">
+                                            <i class="fas fa-times"></i> Decline
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                        ordersContainer.appendChild(orderCard);
+                    });
+                } else {
+                    showToast(result.message || 'Failed to load available orders', 'error');
+                }
+            } catch (error) {
+                console.error('Error loading available orders:', error);
+                showToast('Failed to load available orders', 'error');
+            }
+        }
+
+        async function loadActiveOrders() {
+            try {
+                const response = await fetch('/api/driver/active-orders');
+                const result = await response.json();
+
+                if (result.success) {
+                    const ordersContainer = document.getElementById('ordersContainer');
+                    const ordersBadge = document.getElementById('ordersBadge');
+                    const activeOrdersCount = document.getElementById('activeOrdersCount');
+
+                    ordersContainer.innerHTML = '';
+                    ordersBadge.textContent = result.orders.length;
+                    activeOrdersCount.textContent = result.orders.length;
+
+                    if (result.orders.length === 0) {
+                        ordersContainer.innerHTML = `
+                            <div style="text-align: center; padding: 2rem; color: var(--gray);">
+                                <i class="fas fa-inbox" style="font-size: 2rem; margin-bottom: 1rem; display: block;"></i>
+                                <p>No active orders at the moment</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    result.orders.forEach(order => {
+                        const orderCard = createOrderCard(order);
+                        ordersContainer.appendChild(orderCard);
+                    });
+
+                    // Update map markers
+                    updateOrderMarkers(result.orders);
+                }
+            } catch (error) {
+                console.error('Error loading active orders:', error);
+            }
+        }
+
+        function createOrderCard(order) {
+            const card = document.createElement('div');
+            card.className = 'delivery-card';
+            card.innerHTML = `
+                <div class="delivery-header">
+                    <span class="delivery-id">Order #${order.order_number}</span>
+                    <span class="order-status status-pending">${order.status.toUpperCase()}</span>
+                </div>
+                <div class="delivery-body">
+                    <div class="delivery-info">
+                        <div class="info-row">
+                            <span class="info-label">Fuel Type:</span>
+                            <span class="info-value">${order.fuel_type}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Quantity:</span>
+                            <span class="info-value">${order.quantity}L</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Delivery Address:</span>
+                            <span class="info-value">${order.delivery_address}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Distance:</span>
+                            <span class="info-value">${order.distance || 'Calculating...'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Delivery Fee:</span>
+                            <span class="info-value">R${order.total_amount}</span>
+                        </div>
+                    </div>
+                    <div class="delivery-actions">
+                        <button class="btn btn-success btn-sm" onclick="acceptOrder(${order.order_id})">
+                            <i class="fas fa-check"></i> Accept Order
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="viewOrderDetails(${order.order_id})">
+                            <i class="fas fa-info-circle"></i> Details
+                        </button>
+                        <button class="btn btn-primary btn-sm" onclick="navigateToOrder(${order.order_id})">
+                            <i class="fas fa-directions"></i> Navigate
+                        </button>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        async function acceptOrder(orderId) {
+            try {
+                const response = await fetch('/api/driver/accept-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_id: orderId })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Order Accepted!', 'success');
+                    
+                    // Refresh available orders list
+                    await loadAvailableOrdersFromAPI();
+                } else {
+                    showToast(result.message || 'Failed to accept order', 'error');
+                }
+            } catch (error) {
+                console.error('Error accepting order:', error);
+                showToast('Error accepting order', 'error');
+            }
+        }
+
+        async function declineOrder(orderId) {
+            try {
+                const response = await fetch('/api/driver/decline-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_id: orderId })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Order Declined', 'success');
+                    
+                    // Refresh available orders list
+                    await loadAvailableOrdersFromAPI();
+                } else {
+                    showToast(result.message || 'Failed to decline order', 'error');
+                }
+            } catch (error) {
+                console.error('Error declining order:', error);
+                showToast('Error declining order', 'error');
+            }
+        }
+                
+
+        async function loadActiveDeliveries() {
+            try {
+                const response = await fetch('/api/driver/active-deliveries');
+                const result = await response.json();
+
+                if (result.success) {
+                    const deliveriesContainer = document.getElementById('deliveriesContainer');
+                    const deliveriesBadge = document.getElementById('deliveriesBadge');
+
+                    deliveriesContainer.innerHTML = '';
+                    deliveriesBadge.textContent = result.deliveries.length;
+
+                    if (result.deliveries.length === 0) {
+                        deliveriesContainer.innerHTML = `
+                            <div style="text-align: center; padding: 3rem; color: var(--gray);">
+                                <i class="fas fa-truck" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+                                <h3>No Active Deliveries</h3>
+                                <p>Accept available orders to start delivering</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    result.deliveries.forEach(delivery => {
+                        const deliveryCard = createDeliveryCard(delivery);
+                        deliveriesContainer.appendChild(deliveryCard);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading active deliveries:', error);
+            }
+        }
+
+        function createDeliveryCard(delivery) {
+            const card = document.createElement('div');
+            card.className = 'delivery-card';
+            card.innerHTML = `
+                <div class="delivery-header">
+                    <span class="delivery-id">Order #${delivery.order_number}</span>
+                    <span class="order-status status-${delivery.status}">${delivery.status.toUpperCase()}</span>
+                </div>
+                <div class="delivery-body">
+                    <div class="delivery-info">
+                        <div class="info-row">
+                            <span class="info-label">Customer:</span>
+                            <span class="info-value">${delivery.customer_name || 'Customer'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Address:</span>
+                            <span class="info-value">${delivery.delivery_address}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Fuel Type:</span>
+                            <span class="info-value">${delivery.fuel_type}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Quantity:</span>
+                            <span class="info-value">${delivery.quantity}L</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Amount:</span>
+                            <span class="info-value">R${delivery.total_amount}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Progress:</span>
+                            <div style="flex: 1; margin-left: 1rem;">
+                                <div class="delivery-progress">
+                                    <div class="delivery-progress-bar" style="width: ${getProgressPercentage(delivery.status)}%"></div>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-top: 0.25rem;">
+                                    <span>Accepted</span>
+                                    <span>${getProgressPercentage(delivery.status)}%</span>
+                                    <span>Delivered</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="delivery-actions">
+                        <button class="btn btn-primary btn-sm" onclick="updateDeliveryStatus(${delivery.order_id})">
+                            <i class="fas fa-edit"></i> Update Status
+                        </button>
+                        <button class="btn btn-success btn-sm" onclick="navigateToDelivery(${delivery.order_id})">
+                            <i class="fas fa-directions"></i> Navigate
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="contactCustomer(${delivery.order_id})">
+                            <i class="fas fa-phone"></i> Contact
+                        </button>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        function getProgressPercentage(status) {
+            switch (status) {
+                case 'accepted': return 25;
+                case 'en_route': return 50;
+                case 'arrived': return 75;
+                case 'delivered': return 100;
+                default: return 0;
+            }
+        }
+
+        async function loadEarningsData() {
+            try {
+                const response = await fetch('/api/driver/earnings');
+                const result = await response.json();
+
+                if (result.success) {
+                    // Update earnings display
+                    document.getElementById('todayEarnings').textContent = result.summary.today_earnings.toFixed(2);
+                    document.getElementById('weeklyEarnings').textContent = result.summary.weekly_earnings.toFixed(2);
+                    document.getElementById('weekEarnings').textContent = result.summary.week_earnings.toFixed(2);
+                    document.getElementById('accountBalance').textContent = result.summary.account_balance.toFixed(2);
+                    document.getElementById('availableBalance').textContent = result.summary.account_balance.toFixed(2);
+
+                    // Update transactions table
+                    const transactionsTable = document.getElementById('transactionsTable');
+                    transactionsTable.innerHTML = '';
+
+                    result.earnings.forEach(earning => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${new Date(earning.created_at).toLocaleDateString()}</td>
+                            <td>${earning.description || 'Delivery Commission'}</td>
+                            <td>${earning.order_number || 'N/A'}</td>
+                            <td>R${earning.amount.toFixed(2)}</td>
+                            <td><span class="order-status status-${earning.status}">${earning.status.toUpperCase()}</span></td>
+                        `;
+                        transactionsTable.appendChild(row);
+                    });
+
+                    // Update earnings chart
+                    updateEarningsChart(result.chart_data || []);
+                }
+            } catch (error) {
+                console.error('Error loading earnings data:', error);
+            }
+        }
+
+        function updateEarningsChart(data) {
+            const ctx = document.getElementById('earningsChart').getContext('2d');
+
+            if (earningsChart) {
+                earningsChart.destroy();
+            }
+
+            const labels = data.map(item => item.date);
+            const earnings = data.map(item => item.earnings);
+
+            earningsChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Daily Earnings (R)',
+                        data: earnings,
+                        borderColor: 'rgba(56, 189, 248, 1)',
+                        backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function (value) {
+                                    return 'R' + value;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadDeliveryHistory() {
+            try {
+                const response = await fetch(`/api/driver/delivery-history?page=${currentHistoryPage}`);
+                const result = await response.json();
+
+                if (result.success) {
+                    const historyTable = document.getElementById('historyTable');
+                    const pagination = document.getElementById('historyPagination');
+
+                    historyTable.innerHTML = '';
+
+                    if (result.history.length === 0) {
+                        historyTable.innerHTML = `
+                            <tr>
+                                <td colspan="7" style="text-align: center; padding: 2rem; color: var(--gray);">
+                                    No delivery history found
+                                </td>
+                            </tr>
+                        `;
+                        pagination.style.display = 'none';
+                        return;
+                    }
+
+                    result.history.forEach(delivery => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${new Date(delivery.created_at).toLocaleDateString()}</td>
+                            <td>${delivery.order_number}</td>
+                            <td>${delivery.fuel_type}</td>
+                            <td>${delivery.quantity}L</td>
+                            <td>R${delivery.total_amount}</td>
+                            <td><span class="order-status status-${delivery.status}">${delivery.status.toUpperCase()}</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-secondary" onclick="viewDeliveryDetails(${delivery.order_id})">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </td>
+                        `;
+                        historyTable.appendChild(row);
+                    });
+
+                    // Update pagination
+                    totalHistoryPages = result.total_pages;
+                    updatePaginationUI();
+                }
+            } catch (error) {
+                console.error('Error loading delivery history:', error);
+            }
+        }
+
+        function updatePaginationUI() {
+            const pageInfo = document.getElementById('historyPageInfo');
+            const prevBtn = document.getElementById('prevHistoryPage');
+            const nextBtn = document.getElementById('nextHistoryPage');
+            const pagination = document.getElementById('historyPagination');
+
+            pageInfo.textContent = `Page ${currentHistoryPage} of ${totalHistoryPages}`;
+            prevBtn.disabled = currentHistoryPage === 1;
+            nextBtn.disabled = currentHistoryPage === totalHistoryPages;
+
+            if (totalHistoryPages > 1) {
+                pagination.style.display = 'block';
+            } else {
+                pagination.style.display = 'none';
+            }
+        }
+
+        async function loadPaymentMethods() {
+            try {
+                const response = await fetch('/api/driver/payment-methods');
+                const result = await response.json();
+
+                if (result.success) {
+                    const methodsGrid = document.getElementById('paymentMethodsGrid');
+                    methodsGrid.innerHTML = '';
+
+                    result.methods.forEach(method => {
+                        const methodCard = document.createElement('div');
+                        methodCard.className = `method-card ${method.is_default ? 'selected' : ''}`;
+                        methodCard.setAttribute('data-method', method.type);
+                        methodCard.innerHTML = `
+                            <i class="fas fa-${getPaymentMethodIcon(method.type)} method-icon"></i>
+                            <h3>${getPaymentMethodName(method.type)}</h3>
+                            <p>${method.details || ''}</p>
+                            ${method.is_default ? '<p><strong>Default</strong></p>' : ''}
+                        `;
+                        methodCard.onclick = () => selectPaymentMethodCard(methodCard, method.type);
+                        methodsGrid.appendChild(methodCard);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading payment methods:', error);
+            }
+        }
+
+        function getPaymentMethodIcon(type) {
+            switch (type) {
+                case 'eft': return 'university';
+                case 'paypal': return 'paypal';
+                case 'payfast': return 'credit-card';
+                default: return 'money-bill-wave';
+            }
+        }
+
+        function getPaymentMethodName(type) {
+            switch (type) {
+                case 'eft': return 'Bank Transfer (EFT)';
+                case 'paypal': return 'PayPal';
+                case 'payfast': return 'PayFast';
+                default: return 'Payment Method';
+            }
+        }
+
+        async function loadNotifications() {
+            try {
+                const response = await fetch('/api/driver/notifications');
+                const result = await response.json();
+
+                if (result.success) {
+                    const notificationList = document.getElementById('notificationList');
+                    const notificationCount = document.getElementById('notificationCount');
+
+                    notificationList.innerHTML = '';
+                    notificationCount.textContent = result.unread_count;
+
+                    if (result.notifications.length === 0) {
+                        notificationList.innerHTML = `
+                            <div style="padding: 1rem; text-align: center; color: var(--gray);">
+                                <p>No notifications</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    result.notifications.forEach(notification => {
+                        const notificationItem = document.createElement('div');
+                        notificationItem.className = `notification-item ${notification.is_read ? '' : 'unread'}`;
+                        notificationItem.innerHTML = `
+                            <strong>${notification.title}</strong>
+                            <p>${notification.message}</p>
+                            <small>${new Date(notification.created_at).toLocaleString()}</small>
+                        `;
+                        notificationItem.onclick = () => markNotificationRead(notification.id);
+                        notificationList.appendChild(notificationItem);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading notifications:', error);
+            }
+        }
+
+        async function markNotificationRead(notificationId) {
+            try {
+                const response = await fetch('/api/driver/mark-notification-read', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ notification_id: notificationId })
+                });
+
+                if (response.ok) {
+                    await loadNotifications();
+                }
+            } catch (error) {
+                console.error('Error marking notification as read:', error);
+            }
+        }
+
+        function setupEventListeners() {
+            // Online toggle
+            document.getElementById('onlineToggle').addEventListener('change', async function () {
+                await updateOnlineStatus(this.checked);
+            });
+
+            // Refresh Available Orders button
+            const refreshOrdersBtn = document.getElementById('refreshOrders');
+            if (refreshOrdersBtn) {
+                refreshOrdersBtn.addEventListener('click', async function () {
+                    await loadAvailableOrdersFromAPI();
+                });
+            }
+
+            // Notification bell
+            document.getElementById('notificationBell').addEventListener('click', function (e) {
+                e.stopPropagation();
+                document.getElementById('notificationDropdown').classList.toggle('active');
+            });
+
+            // Mark all notifications as read
+            document.getElementById('markAllReadBtn').addEventListener('click', async function () {
+                // Implement mark all as read functionality
+                showToast('All notifications marked as read', 'success');
+                document.getElementById('notificationDropdown').classList.remove('active');
+            });
+
+            // Close notifications when clicking outside
+            document.addEventListener('click', function () {
+                document.getElementById('notificationDropdown').classList.remove('active');
+            });
+
+            // Navigation
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.addEventListener('click', function (e) {
+                    if (this.getAttribute('href') === '#logout') return;
+
+                    e.preventDefault();
+                    const section = this.getAttribute('data-section');
+                    showSection(section);
+
+                    // Update active nav item
+                    document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                    this.classList.add('active');
+
+                    // Close mobile menu if open
+                    document.getElementById('sidebar').classList.remove('active');
+                });
+            });
+
+            // Mobile menu toggle
+            document.getElementById('menuToggle').addEventListener('click', function () {
+                document.getElementById('sidebar').classList.toggle('active');
+            });
+
+            // QR Scanner buttons
+            document.getElementById('scanQRBtn').addEventListener('click', function () {
+                document.getElementById('qrModal').classList.add('active');
+            });
+
+            document.getElementById('startScanner').addEventListener('click', startQRScanner);
+            document.getElementById('stopScanner').addEventListener('click', stopQRScanner);
+            document.getElementById('simulateQRScan').addEventListener('click', simulateQRScan);
+
+            // Close modals
+            document.querySelectorAll('.close-modal, .btn-secondary').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    document.querySelectorAll('.modal').forEach(modal => {
+                        modal.classList.remove('active');
+                    });
+                    stopQRScanner();
+                });
+            });
+
+            // Payout request
+            document.getElementById('requestPayout').addEventListener('click', function () {
+                document.getElementById('payoutModal').classList.add('active');
+            });
+
+            document.getElementById('confirmPayout').addEventListener('click', requestPayout);
+
+            // Status update
+            document.getElementById('confirmStatusUpdate').addEventListener('click', async function () {
+                if (!selectedStatus) {
+                    showErrorMessage('Please select a status before updating');
+                    return;
+                }
+                if (!currentDeliveryId) {
+                    showToast('No delivery selected', 'error');
+                    return;
+                }
+                const notes = document.getElementById('statusNotes').value;
+                const button = document.getElementById('confirmStatusUpdate');
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+                try {
+                    await updateDeliveryStatusAPI(currentDeliveryId, selectedStatus, notes);
+                    document.getElementById('statusModal').classList.remove('active');
+                } catch (error) {
+                    showToast('Failed to update status: ' + error.message, 'error');
+                } finally {
+                    button.disabled = false;
+                    button.innerHTML = 'Update Status';
+                }
+            });
+
+            // Refresh buttons
+            document.getElementById('refreshOrders').addEventListener('click', loadActiveOrders);
+            document.getElementById('refreshDeliveries').addEventListener('click', loadActiveDeliveries);
+            document.getElementById('refreshEarnings').addEventListener('click', loadEarningsData);
+            document.getElementById('refreshHistory').addEventListener('click', loadDeliveryHistory);
+            document.getElementById('refreshPaymentMethods').addEventListener('click', loadPaymentMethods);
+
+            // Map controls
+            document.getElementById('refreshMap').addEventListener('click', function () {
+                map.invalidateSize();
+                showToast('Map refreshed', 'success');
+            });
+
+            document.getElementById('centerMap').addEventListener('click', function () {
+                map.setView([-26.107, 28.057], 13);
+                showToast('Centered on your location', 'success');
+            });
+
+            // Quick support
+            document.getElementById('quickSupport').addEventListener('click', function () {
+                showSection('support');
+                showToast('Opening support chat...', 'info');
+            });
+
+            // Support ticket
+            document.getElementById('submitTicket').addEventListener('click', submitSupportTicket);
+
+            // Account settings
+            document.getElementById('saveSettings').addEventListener('click', saveAccountSettings);
+            document.getElementById('cancelSettings').addEventListener('click', cancelAccountSettings);
+
+            // Photo upload
+            document.getElementById('profilePhotoUpload').addEventListener('change', handleProfilePhotoUpload);
+
+            // Auto-accept toggle
+            document.getElementById('autoAcceptToggle').addEventListener('click', toggleAutoAccept);
+
+            // History pagination
+            document.getElementById('prevHistoryPage').addEventListener('click', function () {
+                if (currentHistoryPage > 1) {
+                    currentHistoryPage--;
+                    loadDeliveryHistory();
+                }
+            });
+
+            document.getElementById('nextHistoryPage').addEventListener('click', function () {
+                if (currentHistoryPage < totalHistoryPages) {
+                    currentHistoryPage++;
+                    loadDeliveryHistory();
+                }
+            });
+
+            // History filter
+            document.getElementById('historyStartDate').addEventListener('change', loadDeliveryHistory);
+            document.getElementById('historyEndDate').addEventListener('change', loadDeliveryHistory);
+            document.getElementById('historyStatusFilter').addEventListener('change', loadDeliveryHistory);
+
+            // Close toast
+            document.getElementById('closeToast').addEventListener('click', function () {
+                document.getElementById('toast').style.display = 'none';
+            });
+        }
+
+        async function updateOnlineStatus(isOnline) {
+            try {
+                const response = await fetch('/api/driver/update-online-status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ is_online: isOnline })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    updateOnlineStatusUI(isOnline);
+                    showToast(result.message, 'success');
+                } else {
+                    showToast(result.message, 'error');
+                    // Revert toggle
+                    document.getElementById('onlineToggle').checked = !isOnline;
+                }
+            } catch (error) {
+                console.error('Error updating online status:', error);
+                showToast('Error updating status', 'error');
+                // Revert toggle
+                document.getElementById('onlineToggle').checked = !isOnline;
+            }
+        }
+
+        function updateOnlineStatusUI(isOnline) {
+            const statusText = document.getElementById('statusText');
+            const statusDot = document.getElementById('statusDot');
+            const toggleLabel = document.getElementById('toggleLabel');
+
+            if (isOnline) {
+                statusText.textContent = 'Online';
+                statusDot.style.background = 'var(--success)';
+                toggleLabel.textContent = 'Online';
+            } else {
+                statusText.textContent = 'Offline';
+                statusDot.style.background = 'var(--error)';
+                toggleLabel.textContent = 'Go Online';
+            }
+        }
+
+        function showSection(sectionId) {
+            // Hide all sections
+            document.querySelectorAll('.dashboard-section').forEach(section => {
+                section.style.display = 'none';
+            });
+
+            // Show selected section
+            const sectionElement = document.getElementById(`${sectionId}-section`);
+            if (sectionElement) {
+                sectionElement.style.display = 'block';
+
+                // Load section-specific data if needed
+                switch (sectionId) {
+                    case 'active-orders':
+                        // Load available orders that driver can accept
+                        loadAvailableOrdersFromAPI();
+                        break;
+                    case 'active-deliveries':
+                        loadActiveDeliveries();
+                        break;
+                    case 'earnings':
+                        loadEarningsData();
+                        break;
+                    case 'delivery-history':
+                        loadDeliveryHistory();
+                        break;
+                    case 'qr-scanner':
+                        // Reset QR scanner
+                        document.getElementById('qrResult').style.display = 'none';
+                        break;
+                    case 'account-settings':
+                        loadAccountSettings();
+                        break;
+                    case 'payment-methods':
+                        loadPaymentMethods();
+                        break;
+                }
+            }
+        }
+
+        function updateOrderMarkers(orders) {
+            // Clear existing order markers
+            orderMarkers.forEach(marker => map.removeLayer(marker));
+            orderMarkers = [];
+
+            // Add new order markers
+            orders.forEach(order => {
+                if (order.latitude && order.longitude) {
+                    const orderIcon = L.divIcon({
+                        html: `<div style="background: #10b981; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`,
+                        iconSize: [16, 16],
+                        className: 'order-marker'
+                    });
+
+                    const marker = L.marker([order.latitude, order.longitude], { icon: orderIcon })
+                        .addTo(map)
+                        .bindPopup(`<strong>Order #${order.order_number}</strong><br>${order.fuel_type} - ${order.quantity}L<br>R${order.total_amount}`);
+
+                    orderMarkers.push(marker);
+                }
+            });
+        }
+
+        async function updateDeliveryStatus(orderId) {
+            currentDeliveryId = orderId;
+            selectedStatus = '';
+            document.getElementById('statusNotes').value = '';
+            // Clear selected status buttons
+            document.querySelectorAll('[data-status]').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            // Clear error message
+            const errorMsg = document.getElementById('statusErrorMessage');
+            if (errorMsg) {
+                errorMsg.style.display = 'none';
+            }
+            document.getElementById('statusModal').classList.add('active');
+        }
+
+        function showErrorMessage(message) {
+            const errorMsg = document.getElementById('statusErrorMessage');
+            const errorText = document.getElementById('statusErrorText');
+            if (errorMsg && errorText) {
+                errorText.textContent = message;
+                errorMsg.style.display = 'block';
+            }
+        }
+
+        function selectStatus(status) {
+            selectedStatus = status;
+            // Update button styles
+            document.querySelectorAll('[data-status]').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            event.target.classList.add('selected');
+            // Remove error message if status is selected
+            const errorMsg = document.getElementById('statusErrorMessage');
+            if (errorMsg) {
+                errorMsg.style.display = 'none';
+            }
+        }
+
+       async function updateDeliveryStatusAPI(orderId, status, notes) {
+    try {
+        const response = await fetch('/api/driver/update-order-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order_id: orderId, status: status, notes: notes })
+        });
+
+        const result = await response.json();
+        
+        if (!response.ok) {
+            throw new Error(result.message || `HTTP error! status: ${response.status}`);
+        }
+
+        if (result.success) {
+            const statusLabel = status.replace('_', ' ').toUpperCase();
+            showToast(`✓ Status updated to ${statusLabel}`, 'success');
+            
+            // Reload deliveries to show updated status
+            await loadActiveDeliveries();
+            
+            if (status === 'delivered') {
+                // Move to history table
+                await loadDeliveryHistory();
+                setTimeout(() => showSection('delivery-history'), 500);
+            }
+        } else {
+            throw new Error(result.message || 'Failed to update status');
+        }
+    } catch (error) {
+        console.error('Error updating delivery status:', error);
+        throw error;
+    }
+}
+
+        function startQRScanner() {
+            try {
+                const videoElement = document.getElementById('qrScannerVideo');
+                const placeholder = document.getElementById('qrPlaceholder');
+
+                videoElement.style.display = 'block';
+                placeholder.style.display = 'none';
+
+                qrScanner = new Html5Qrcode("qrScannerVideo");
+
+                const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+                qrScanner.start(
+                    { facingMode: "environment" },
+                    config,
+                    onQRScanSuccess,
+                    onQRScanError
+                ).then(() => {
+                    document.getElementById('startScanner').style.display = 'none';
+                    document.getElementById('stopScanner').style.display = 'inline-flex';
+                }).catch(err => {
+                    console.error('Error starting QR scanner:', err);
+                    showToast('Error starting QR scanner: ' + err, 'error');
+                    videoElement.style.display = 'none';
+                    placeholder.style.display = 'flex';
+                });
+            } catch (error) {
+                console.error('Error starting QR scanner:', error);
+                showToast('Error starting QR scanner', 'error');
+            }
+        }
+
+        function stopQRScanner() {
+            if (qrScanner) {
+                qrScanner.stop().then(() => {
+                    document.getElementById('qrScannerVideo').style.display = 'none';
+                    document.getElementById('qrPlaceholder').style.display = 'flex';
+                    document.getElementById('startScanner').style.display = 'inline-flex';
+                    document.getElementById('stopScanner').style.display = 'none';
+                    qrScanner = null;
+                }).catch(err => {
+                    console.error('Error stopping QR scanner:', err);
+                });
+            }
+        }
+
+        function onQRScanSuccess(decodedText) {
+            stopQRScanner();
+
+            // Process QR code data
+            const resultDiv = document.getElementById('qrResult');
+            const resultMessage = document.getElementById('qrResultMessage');
+
+            try {
+                const qrData = JSON.parse(decodedText);
+
+                if (qrData.type === 'delivery_confirmation') {
+                    resultMessage.innerHTML = `
+                        <strong>Delivery Confirmed!</strong><br>
+                        Order: ${qrData.order_number}<br>
+                        Amount: R${qrData.amount}<br>
+                        Time: ${new Date().toLocaleTimeString()}
+                    `;
+
+                    // Update delivery status
+                    updateDeliveryStatusAPI(qrData.order_id, 'delivered', 'Confirmed via QR scan');
+
+                } else if (qrData.type === 'fuel_discount') {
+                    resultMessage.innerHTML = `
+                        <strong>Fuel Discount Applied!</strong><br>
+                        Station: ${qrData.station_name}<br>
+                        Discount: 5%<br>
+                        Valid until: ${qrData.expiry_date}
+                    `;
+                } else {
+                    resultMessage.textContent = `QR Code scanned: ${decodedText}`;
+                }
+            } catch (e) {
+                resultMessage.textContent = `QR Code scanned: ${decodedText}`;
+            }
+
+            resultDiv.style.display = 'block';
+            showToast('QR code scanned successfully!', 'success');
+        }
+
+        function onQRScanError(error) {
+            // Optional: Handle scan errors
+            console.error('QR scan error:', error);
+        }
+
+        function simulateQRScan() {
+            const testQRData = {
+                type: 'delivery_confirmation',
+                order_id: Math.floor(Math.random() * 1000) + 1000,
+                order_number: `ORD-${Math.floor(Math.random() * 10000)}`,
+                amount: (Math.random() * 100 + 50).toFixed(2)
+            };
+
+            onQRScanSuccess(JSON.stringify(testQRData));
+        }
+
+        async function requestPayout() {
+            const amount = parseFloat(document.getElementById('payoutAmount').value);
+            const availableBalance = parseFloat(document.getElementById('availableBalance').textContent);
+
+            if (!amount || amount <= 0) {
+                showToast('Please enter a valid amount', 'error');
+                return;
+            }
+
+            if (amount < 100) {
+                showToast('Minimum payout amount is R100', 'error');
+                return;
+            }
+
+            if (amount > availableBalance) {
+                showToast('Insufficient balance', 'error');
+                return;
+            }
+
+            if (!selectedPaymentMethod) {
+                showToast('Please select a payment method', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/driver/request-payout', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        amount: amount,
+                        payment_method: selectedPaymentMethod
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showToast(result.message, 'success');
+                    document.getElementById('payoutModal').classList.remove('active');
+                    await loadEarningsData();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                console.error('Error requesting payout:', error);
+                showToast('Error requesting payout', 'error');
+            }
+        }
+
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+
+            // Update button styles
+            document.querySelectorAll('[data-method]').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            event.target.classList.add('selected');
+        }
+
+        function selectPaymentMethodCard(card, method) {
+            selectedPaymentMethod = method;
+
+            // Update card styles
+            document.querySelectorAll('.method-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+        }
+
+        async function loadAccountSettings() {
+            // Settings are pre-populated from server data
+            // Add any additional loading logic here
+        }
+
+        async function saveAccountSettings() {
+            try {
+                const formData = new FormData();
+
+                // Add text fields
+                formData.append('first_name', document.getElementById('settingsFirstName').value);
+                formData.append('last_name', document.getElementById('settingsLastName').value);
+                formData.append('email', document.getElementById('settingsEmail').value);
+                formData.append('phone', document.getElementById('settingsPhone').value);
+                formData.append('vehicle_make', document.getElementById('settingsVehicleMake').value);
+                formData.append('vehicle_model', document.getElementById('settingsVehicleModel').value);
+                formData.append('license_plate', document.getElementById('settingsLicensePlate').value);
+                formData.append('vehicle_color', document.getElementById('settingsVehicleColor').value);
+                formData.append('vehicle_type', document.getElementById('settingsVehicleType').value);
+                formData.append('address', document.getElementById('settingsAddress').value);
+                formData.append('city', document.getElementById('settingsCity').value);
+
+                // Add password if changed
+                const currentPassword = document.getElementById('currentPassword').value;
+                const newPassword = document.getElementById('newPassword').value;
+                const confirmNewPassword = document.getElementById('confirmNewPassword').value;
+
+                if (newPassword) {
+                    if (newPassword !== confirmNewPassword) {
+                        showToast('New passwords do not match', 'error');
+                        return;
+                    }
+                    formData.append('current_password', currentPassword);
+                    formData.append('new_password', newPassword);
+                }
+
+                // Add profile photo if uploaded
+                const photoInput = document.getElementById('profilePhotoUpload');
+                if (photoInput.files[0]) {
+                    formData.append('profile_photo', photoInput.files[0]);
+                }
+
+                const response = await fetch('/api/driver/update-profile', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Profile updated successfully', 'success');
+                    // Clear password fields
+                    document.getElementById('currentPassword').value = '';
+                    document.getElementById('newPassword').value = '';
+                    document.getElementById('confirmNewPassword').value = '';
+
+                    // Update profile photo if changed
+                    if (result.profile_photo_url) {
+                        document.getElementById('profilePhoto').src = result.profile_photo_url;
+                    }
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                console.error('Error updating profile:', error);
+                showToast('Error updating profile', 'error');
+            }
+        }
+
+        function cancelAccountSettings() {
+            // Reset form to original values
+            loadAccountSettings();
+            showToast('Changes cancelled', 'info');
+        }
+
+        function handleProfilePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    document.getElementById('profilePhoto').src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function toggleAutoAccept() {
+            isAutoAccept = !isAutoAccept;
+            const button = document.getElementById('autoAcceptToggle');
+            button.innerHTML = `<i class="fas fa-robot"></i> Auto-accept: ${isAutoAccept ? 'ON' : 'OFF'}`;
+            button.style.background = isAutoAccept ? 'var(--success)' : 'var(--gray)';
+
+            showToast(`Auto-accept ${isAutoAccept ? 'enabled' : 'disabled'}`, 'info');
+        }
+
+        async function submitSupportTicket() {
+            const category = document.getElementById('ticketCategory').value;
+            const subject = document.getElementById('ticketSubject').value;
+            const message = document.getElementById('ticketMessage').value;
+
+            if (!category || !subject || !message) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/driver/support-ticket', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        category: category,
+                        subject: subject,
+                        message: message
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Support ticket submitted successfully', 'success');
+                    // Clear form
+                    document.getElementById('ticketCategory').value = '';
+                    document.getElementById('ticketSubject').value = '';
+                    document.getElementById('ticketMessage').value = '';
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                console.error('Error submitting support ticket:', error);
+                showToast('Error submitting support ticket', 'error');
+            }
+        }
+        // Driver dashboard real-time JavaScript
+
+        // const driverSocket = io({
+        //     query: {
+        //         user_type: 'driver',
+        //         user_id: driverId  // Make sure driverId is available
+        //     }
+        // });
+
+        // // Join available orders room
+        // driverSocket.on('connect', function () {
+        //     console.log('Driver connected to real-time server');
+        //     driverSocket.emit('join_room', { room: 'available_orders' });
+        // });
+
+        // // When an order is taken by another driver
+        // driverSocket.on('order_taken', function (data) {
+        //     console.log('Order taken:', data);
+
+        //     // Remove order from available list
+        //     const orderElement = document.querySelector(`[data-order-id="${data.order_id}"]`);
+        //     if (orderElement) {
+        //         orderElement.remove();
+        //         showFlashMessage('An order was taken by another driver', 'warning');
+        //     }
+        // });
+
+        // // When driver accepts an order
+        // function acceptOrder(orderId) {
+        //     driverSocket.emit('driver_accept_order', {
+        //         order_id: orderId,
+        //         driver_id: driverId
+        //     });
+        // }
+
+        // // Update order status
+        // function updateOrderStatus(orderId, status, notes = '') {
+        //     driverSocket.emit('update_order_status', {
+        //         order_id: orderId,
+        //         status: status,
+        //         notes: notes
+        //     });
+        // }
+
+        // // Update location (for premium tracking)
+        // function updateDriverLocation(lat, lng, orderId = null) {
+        //     if (navigator.geolocation) {
+        //         navigator.geolocation.getCurrentPosition(function (position) {
+        //             driverSocket.emit('update_location', {
+        //                 driver_id: driverId,
+        //                 lat: position.coords.latitude,
+        //                 lng: position.coords.longitude,
+        //                 order_id: orderId
+        //             });
+        //         });
+        //     }
+        // }
+
+        // // Send message to customer
+        // function sendMessageToCustomer(orderId, message) {
+        //     driverSocket.emit('send_message', {
+        //         order_id: orderId,
+        //         sender_type: 'driver',
+        //         sender_id: driverId,
+        //         message: message
+        //     });
+        // }
+
+        // // Load available orders with real-time updates
+        // async function loadAvailableOrders() {
+        //     try {
+        //         const response = await fetch('/api/driver/available-orders');
+        //         const data = await response.json();
+
+        //         if (data.success) {
+        //             renderAvailableOrders(data.orders);
+        //         }
+        //     } catch (error) {
+        //         console.error('Error loading available orders:', error);
+        //     }
+        // }
+
+        // // Auto-refresh available orders
+        // setInterval(loadAvailableOrders, 10000); // Refresh every 10 seconds
+
+        function viewOrderDetails(orderId) {
+            // Implement order details view
+            showToast('Order details feature coming soon', 'info');
+        }
+
+        function viewDeliveryDetails(orderId) {
+            // Implement delivery details view
+            showToast('Delivery details feature coming soon', 'info');
+        }
+
+        function navigateToOrder(orderId) {
+            // Implement navigation to order location
+            showToast('Navigation feature coming soon', 'info');
+        }
+
+        function navigateToDelivery(orderId) {
+            // Implement navigation to delivery location
+            showToast('Navigation feature coming soon', 'info');
+        }
+
+        function contactCustomer(orderId) {
+            // Implement customer contact
+            showToast('Contact feature coming soon', 'info');
+        }
+
+        function callEmergency() {
+            window.open('tel:0800123456');
+        }
+
+        function emailSupport() {
+            window.location.href = 'mailto:support@fuellink.co.za';
+        }
+
+        function updateDashboardData() {
+            // Update various dashboard data periodically
+            loadActiveOrders();
+            loadActiveDeliveries();
+            loadNotifications();
+
+            // Update stats if dashboard is visible
+            if (document.getElementById('dashboard-section').style.display !== 'none') {
+                // Update any real-time stats here
+            }
+        }
+
+        function showToast(message, type = 'success', duration = 5000) {
+            const toast = document.getElementById('toast');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = toast.querySelector('.toast-icon');
+
+            // Set toast type
+            toast.className = `toast ${type}`;
+            toastTitle.textContent = type.charAt(0).toUpperCase() + type.slice(1);
+            toastMessage.textContent = message;
+
+            // Set icon based on type
+            switch (type) {
+                case 'success':
+                    toastIcon.className = 'fas fa-check-circle toast-icon';
+                    break;
+                case 'error':
+                    toastIcon.className = 'fas fa-exclamation-circle toast-icon';
+                    break;
+                case 'warning':
+                    toastIcon.className = 'fas fa-exclamation-triangle toast-icon';
+                    break;
+                case 'info':
+                    toastIcon.className = 'fas fa-info-circle toast-icon';
+                    break;
+            }
+
+            // Show toast
+            toast.style.display = 'flex';
+
+            // Auto-hide after duration
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, duration);
+        }
+
+        // Handle window resize for mobile menu
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 1024) {
+                document.getElementById('sidebar').classList.remove('active');
+            }
+        });
+
+        // Handle page visibility change
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) {
+                // Page is visible again, refresh data
+                updateDashboardData();
+            }
+        });
+        // Add these functions to your existing JavaScript code
+
+        async function loadCustomerLocations() {
+            try {
+                const response = await fetch('/api/driver/customer-locations');
+                const result = await response.json();
+
+                if (result.success) {
+                    // Clear existing markers except driver marker
+                    orderMarkers.forEach(marker => map.removeLayer(marker));
+                    orderMarkers = [];
+
+                    // Add customer location markers
+                    result.customer_locations.forEach(location => {
+                        if (location.latitude && location.longitude) {
+                            let iconColor;
+                            switch (location.map_status) {
+                                case 'pending':
+                                    iconColor = '#f59e0b'; // orange
+                                    break;
+                                case 'active':
+                                    iconColor = '#38bdf8'; // blue
+                                    break;
+                                default:
+                                    iconColor = '#10b981'; // green
+                            }
+
+                            const customerIcon = L.divIcon({
+                                html: `<div style="background: ${iconColor}; width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`,
+                                iconSize: [16, 16],
+                                className: 'customer-marker'
+                            });
+
+                            const marker = L.marker([location.latitude, location.longitude], { icon: customerIcon })
+                                .addTo(map)
+                                .bindPopup(`
+                            <strong>${location.customer_name}</strong><br>
+                            Order: ${location.order_number}<br>
+                            Status: ${location.status}<br>
+                            Address: ${location.address}<br>
+                            <small>${location.created_at}</small>
+                        `);
+
+                            orderMarkers.push(marker);
+                        }
+                    });
+
+                    // Update driver marker location if available
+                    if (result.driver_location && result.driver_location.latitude && result.driver_location.longitude) {
+                        const newLatLng = [result.driver_location.latitude, result.driver_location.longitude];
+                        driverMarker.setLatLng(newLatLng);
+                        driverMarker.bindPopup(`<strong>Your Location</strong><br>Updated: ${result.driver_location.timestamp}`);
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading customer locations:', error);
+            }
+        }
+
+        // Update the initMap function to load customer locations
+        function initMap() {
+            map = L.map('deliveryMap').setView([-26.107, 28.057], 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Add driver location marker
+            const driverIcon = L.divIcon({
+                html: '<div style="background: #38bdf8; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>',
+                iconSize: [20, 20],
+                className: 'driver-marker'
+            });
+
+            driverMarker = L.marker([-26.107, 28.057], { icon: driverIcon })
+                .addTo(map)
+                .bindPopup('<strong>Your Location</strong><br>Online and ready for deliveries');
+
+            // Load customer locations
+            loadCustomerLocations();
+        }
+
+        // Update the loadActiveOrders function to use the correct endpoint
+        async function loadActiveOrders() {
+            try {
+                const response = await fetch('/api/driver/available-orders');
+                const result = await response.json();
+
+                if (result.success) {
+                    const ordersContainer = document.getElementById('ordersContainer');
+                    const ordersBadge = document.getElementById('ordersBadge');
+                    const activeOrdersCount = document.getElementById('activeOrdersCount');
+
+                    ordersContainer.innerHTML = '';
+                    ordersBadge.textContent = result.orders.length;
+                    activeOrdersCount.textContent = result.orders.length;
+
+                    if (result.orders.length === 0) {
+                        ordersContainer.innerHTML = `
+                    <div style="text-align: center; padding: 2rem; color: var(--gray);">
+                        <i class="fas fa-inbox" style="font-size: 2rem; margin-bottom: 1rem; display: block;"></i>
+                        <p>No active orders at the moment</p>
+                    </div>
+                `;
+                        return;
+                    }
+
+                    result.orders.forEach(order => {
+                        const orderCard = createOrderCard(order);
+                        ordersContainer.appendChild(orderCard);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading active orders:', error);
+            }
+        }
+
+        // Update the createOrderCard function to include distance
+        function createOrderCard(order) {
+            const card = document.createElement('div');
+            card.className = 'delivery-card';
+            card.innerHTML = `
+        <div class="delivery-header">
+            <span class="delivery-id">Order #${order.order_number}</span>
+            <span class="order-status status-pending">${order.status.toUpperCase()}</span>
+        </div>
+        <div class="delivery-body">
+            <div class="delivery-info">
+                <div class="info-row">
+                    <span class="info-label">Customer:</span>
+                    <span class="info-value">${order.customer_name}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Fuel Type:</span>
+                    <span class="info-value">${order.fuel_type}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Quantity:</span>
+                    <span class="info-value">${order.quantity}L</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Delivery Address:</span>
+                    <span class="info-value">${order.delivery_address}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Distance:</span>
+                    <span class="info-value">${order.distance_km} km</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Delivery Fee:</span>
+                    <span class="info-value">R${order.total_amount.toFixed(2)}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Your Earnings:</span>
+                    <span class="info-value" style="color: var(--success); font-weight: bold;">R${(order.total_amount * 0.8).toFixed(2)}</span>
+                </div>
+            </div>
+            <div class="delivery-actions">
+                <button class="btn btn-success btn-sm" onclick="acceptOrder(${order.id})">
+                    <i class="fas fa-check"></i> Accept Order
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick="viewOrderDetails(${order.id})">
+                    <i class="fas fa-info-circle"></i> Details
+                </button>
+                <button class="btn btn-primary btn-sm" onclick="navigateToOrder(${order.id}, ${order.latitude}, ${order.longitude})">
+                    <i class="fas fa-directions"></i> Navigate
+                </button>
+            </div>
+        </div>
+    `;
+            return card;
+        }
+
+        // Update the updateDashboardData function to include customer locations
+        function updateDashboardData() {
+            // Update various dashboard data periodically
+            loadActiveOrders();
+            loadActiveDeliveries();
+            loadNotifications();
+            loadCustomerLocations(); // Add this line
+
+            // Update stats if dashboard is visible
+            if (document.getElementById('dashboard-section').style.display !== 'none') {
+                // Update any real-time stats here
+            }
+        }
+
+        // Add this function for order navigation
+        function navigateToOrder(orderId, lat, lng) {
+            if (lat && lng) {
+                // Open in Google Maps
+                const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+                window.open(url, '_blank');
+            } else {
+                showToast('Location not available for navigation', 'warning');
+            }
+        }
+
+        // Add function to update driver location periodically
+        function updateDriverLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    position => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        const accuracy = position.coords.accuracy;
+
+                        // Update map marker
+                        if (driverMarker) {
+                            const newLatLng = [lat, lng];
+                            driverMarker.setLatLng(newLatLng);
+                        }
+
+                        // Send to server if online
+                        if (document.getElementById('onlineToggle').checked) {
+                            fetch('/api/driver/update-location', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({
+                                    lat: lat,
+                                    lng: lng,
+                                    accuracy: accuracy
+                                })
+                            }).catch(err => console.error('Error updating location:', err));
+                        }
+                    },
+                    error => {
+                        console.error('Error getting location:', error);
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 5000,
+                        maximumAge: 0
+                    }
+                );
+            }
+        }
+
+        // Start location updates when going online
+        document.getElementById('onlineToggle').addEventListener('change', async function () {
+            if (this.checked) {
+                // Start location updates every 30 seconds
+                updateDriverLocation();
+                locationUpdateInterval = setInterval(updateDriverLocation, 30000);
+            } else {
+                // Stop location updates
+                if (locationUpdateInterval) {
+                    clearInterval(locationUpdateInterval);
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>
